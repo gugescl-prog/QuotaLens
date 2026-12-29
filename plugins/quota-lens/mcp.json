@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "quota-lens": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "-I",
+        "-B",
+        "-u",
+        "${PLUGIN_ROOT}/skills/quota-lens/scripts/usage.py"
+      ],
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  }
+}

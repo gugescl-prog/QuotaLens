@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>额度一览 · QuotaLens</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:light dark;--surface:light-dark(#fff,#181e25);--ink:light-dark(#142733,#eff7f8);--sub:light-dark(#556570,#aebdc8);--line:light-dark(#dce5e7,#35414c);--pale:light-dark(#f2f7f7,#232e38);--sea:light-dark(#007e6c,#61dfc2);--indigo:light-dark(#466abc,#9abaff);--warm:light-dark(#9b5705,#ffc378);--red:light-dark(#ba3932,#ff8785)}
+body{margin:0;background:transparent;color:var(--ink);font-family:var(--font-sans,system-ui),"Microsoft YaHei UI",sans-serif;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+main{max-width:770px;margin:0 auto;padding:clamp(13px,3vw,25px);background:var(--surface);border-radius:18px}
+header,.row,footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:19px;letter-spacing:.02em;display:flex;align-items:center;gap:9px}h2{font-size:14px;font-weight:600}
+.mark{display:flex;align-items:end;gap:3px}.mark i{height:14px;width:4px;border-radius:4px;background:var(--sea)}.mark i:nth-child(2){height:20px}.mark i:last-child{height:10px}
+button{font:inherit;font-size:12px;cursor:pointer;background:transparent;border:1px solid var(--line);padding:6px 12px;border-radius:20px;color:inherit}button:hover{background:var(--pale)}button:disabled{opacity:.5;cursor:wait}button:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+small,.meta,footer{font-size:12px;color:var(--sub)}#stamp{margin-top:6px}#note:not(:empty){margin-top:7px;color:var(--warm);font-size:12px}.old{color:var(--warm)}
+.caps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,4vw,36px);margin:22px 0}
+.cap{--accent:var(--sea)}.cap+.cap{--accent:var(--indigo)}.cap strong{font-size:30px;letter-spacing:-.03em;line-height:1.3;color:var(--accent);font-weight:650}.track{height:9px;background:var(--line);border-radius:8px;overflow:hidden;margin:10px 0 8px}.fill{height:100%;border-radius:8px;background:var(--accent);width:0;transition:width .3s}
+.clock{font-size:13px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px;border-radius:13px;background:var(--pale)}.metrics b{display:block;font-size:clamp(17px,4vw,23px);overflow-wrap:anywhere;letter-spacing:-.02em}.metrics small{display:block;margin-top:3px}.metrics span{color:var(--sub);font-size:13px}
+.hist{margin-top:20px}.hist b{font-size:14px}.chart{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0 6px}
+.day{display:flex;flex-direction:column;align-items:center;gap:5px;justify-content:flex-end;border:0;padding:3px 0;border-radius:6px;color:var(--sub);font-size:11px;min-width:0}.bar{display:block;width:55%;max-width:34px;background:var(--indigo);opacity:.56;border-radius:5px 5px 2px 2px}.day[aria-pressed=true]{color:var(--sea);font-weight:bold}.day[aria-pressed=true] .bar{background:var(--sea);opacity:1}.day[aria-pressed=true] .none,.none{background:var(--line)}
+#detail{font-size:12px;min-height:18px;color:var(--sub)}footer{border-top:1px solid var(--line);padding-top:13px;margin-top:16px}#official{border:0;color:var(--sea);padding:4px 0;font-weight:600}
+@media(max-width:450px){.caps{grid-template-columns:1fr;gap:14px;margin:14px 0}.cap strong{font-size:24px}.clock,.cap small{display:inline;font-size:12px}.cap small{margin-left:8px}.track{margin:6px 0}.metrics{padding:12px}.metrics small{font-size:11px}h1{font-size:17px}.day{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style></head><body><main>
+<header><h1><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>剩余额度</h1><button id="refresh" disabled>刷新用量</button></header>
+<div class="meta" id="stamp" aria-live="polite">正在读取本机记录…</div><div id="note" role="status"></div>
+<section class="caps">
+<div class="cap" id="five_hour"><div class="row"><h2>5 小时</h2><strong>—</strong></div><div class="track"><div class="fill"></div></div><div class="clock"></div><small></small></div>
+<div class="cap" id="weekly"><div class="row"><h2>每周</h2><strong>—</strong></div><div class="track"><div class="fill"></div></div><div class="clock"></div><small></small></div>
+</section>
+<div class="metrics"><div><span>今日 Token</span><b id="total">—</b><small id="cache"></small></div><div><span>最近一次调用</span><b id="recent">—</b><small id="last"></small></div></div>
+<section class="hist"><div class="row"><h2>本机近 7 天</h2><b id="sum">—</b></div><div class="chart" id="plot"></div><p id="detail" aria-live="polite"></p></section>
+<footer><span>本机记录含缓存输入，可能滞后。空白表示无记录。</span><button id="official">官方用量页 ↗</button></footer>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id),fmt=n=>n==null?'—':n.toLocaleString('en-US'),tiny=n=>n==null?'—':n>999999?(n/1e6).toFixed(1)+'M':n>999?Math.round(n/1e3)+'k':n+'';
+const waiting=new Map();let serial=0,data=null,connected=false,selected=null,host={},crop=0;
+function emit(m){window.parent.postMessage({jsonrpc:'2.0',...m},'*')}
+function rpc(method,params){return new Promise((ok,no)=>{const id=++serial;const timer=setTimeout(()=>{waiting.delete(id);no()},14000);waiting.set(id,{ok,no,timer});emit({id,method,params})})}
+function theme(ctx){
+ host={...host,...ctx};const root=document.documentElement.style;
+ if(host.theme==='light'||host.theme==='dark')root.colorScheme=host.theme;
+ const safe=host.safeAreaInsets||{};
+ for(const k of ['top','bottom','left','right'])document.body.style['padding-'+k]=Math.max(0,Number(safe[k])||0)+'px';
+ for(const [k,v] of Object.entries(host.styles?.variables||{}))if(k.startsWith('--')&&typeof v==='string')root.setProperty(k,v);
+}
+function clock(sec){const pad=n=>String(n).padStart(2,'0'),days=Math.floor(sec/86400);return (days?days+' 天 ':'')+[Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map(pad).join(':')+' 后重置'}
+function tick(){
+ if(!data)return;
+ const now=Date.now(),stamps=[];
+ for(const key of ['five_hour','weekly']){
+  const el=$(key),v=data.limits[key],sec=v?Math.ceil((Date.parse(v.reset)-now)/1000):0;
+  const n=sec>0&&v?v.remaining_pct:null;
+  el.querySelector('strong').textContent=n==null?'—':n+'%';
+  el.querySelector('.fill').style.width=(n??0)+'%';
+  el.style.setProperty('--accent',n==null?'var(--sub)':n<=10?'var(--red)':n<=20?'var(--warm)':key==='weekly'?'var(--indigo)':'var(--sea)');
+  el.querySelector('.clock').textContent=!v?'暂无记录':n==null?'已到重置时间，待更新':clock(sec);
+  el.querySelector('small').textContent=v&&n!=null?v.reset.slice(5,16).replace('T',' ').replace('-','/')+' 重置':'';
+  el.title=v?'快照 '+v.snapshot.replace('T',' '):'';
+  if(v)stamps.push(v.snapshot);
+ }
+ const oldest=stamps.sort()[0],stale=oldest&&now-Date.parse(oldest)>600000;
+ $('stamp').className='meta'+(stale?' old':'');
+ $('stamp').textContent=!oldest?'未找到本机额度快照':(stale?'旧快照 · ':'本机快照 · ')+oldest.slice(5,19).replace('T',' ').replace('-','/')+'  UTC'+oldest.slice(-6);
+}
+function paint(x){
+ if(!x||!x.limits||!Array.isArray(x.daily))return;
+ data=x;tick();$('note').textContent=x.partial?'部分记录未能读取，用量可能不完整。':'';
+ $('total').textContent=fmt(x.today.tokens);$('cache').textContent=x.today.cached_input==null?'无缓存数据':'其中缓存 '+fmt(x.today.cached_input);
+ $('recent').textContent=fmt(x.last_call?.tokens);$('last').textContent=x.last_call?x.last_call.time.slice(5,19).replace('T',' ').replace('-','/'):'无调用记录';
+ $('sum').textContent=x.seven_day_tokens==null?'暂无数据':fmt(x.seven_day_tokens)+' Token';
+ const max=Math.max(1,...x.daily.map(d=>d.tokens||0)),plot=$('plot');
+ selected=x.daily.find(d=>d.day===selected)?.day||x.daily[x.daily.length-1].day;
+ function select(d){selected=d.day;for(const b of plot.children)b.setAttribute('aria-pressed',String(b.dataset.day===selected));$('detail').textContent=selected+'  ·  '+(d.tokens==null?'无记录':fmt(d.tokens)+' Token')+(selected===x.daily[6].day&&x.today.output!=null?'，输出 '+fmt(x.today.output):'')}
+ plot.replaceChildren();
+ for(const d of x.daily){
+  const b=document.createElement('button');b.dataset.day=d.day;b.className='day';b.title=d.day+'  '+fmt(d.tokens);b.setAttribute('aria-label',b.title);
+  const bar=document.createElement('span');bar.className='bar'+(d.tokens?'':' none');bar.style.height=Math.max(3,(d.tokens||0)/max*60)+'px';
+  b.append(tiny(d.tokens),bar,d===x.daily[6]?'今天':d.day.slice(5).replace('-','/'));b.onclick=()=>select(d);plot.append(b)
+ }
+ select(x.daily.find(d=>d.day===selected));
+}
+function result(r){if(r?.isError)throw Error();let x=r?.structuredContent;if(!x&&r?.content?.[0]?.text)x=JSON.parse(r.content[0].text);if(!x?.daily)throw Error();paint(x)}
+async function refresh(){if(!connected||$('refresh').disabled)return;$('refresh').disabled=true;$('refresh').textContent='读取中…';
+try{result(await rpc('tools/call',{name:'refresh_quota',arguments:{}}))}
+catch{$('note').textContent='刷新失败，请在本机 ChatGPT 桌面端重试。'}
+finally{$('refresh').disabled=false;$('refresh').textContent='刷新用量'}}
+$('refresh').onclick=refresh;
+$('official').onclick=async()=>{try{if(!connected)throw Error();const r=await rpc('ui/open-link',{url:'https://chatgpt.com/codex/settings/usage'});if(r?.isError)throw Error()}catch{$('note').textContent='请在 ChatGPT 设置中打开「用量」。'}};
+addEventListener('message',e=>{
+ if(e.source!==parent||e.data?.jsonrpc!=='2.0')return;
+ const m=e.data;
+ if(m.method==='ui/notifications/tool-result'){try{result(m.params)}catch{$('note').textContent='未取得快照，请重新读取。'}return}
+ if(m.method==='ui/notifications/host-context-changed'){theme(m.params);return}
+ if(m.method==='ui/resource-teardown'){connected=false;emit({id:m.id,result:{}});return}
+ if(m.method||!waiting.has(m.id))return;const p=waiting.get(m.id);waiting.delete(m.id);clearTimeout(p.timer);m.error?p.no():p.ok(m.result)
+});
+const size=()=>{const h=Math.ceil(document.body.getBoundingClientRect().height);if(connected&&h!==crop){crop=h;emit({method:'ui/notifications/size-changed',params:{height:h}})}};
+new ResizeObserver(size).observe(document.body);
+setInterval(tick,1000);
+rpc('ui/initialize',{appInfo:{name:'quota-lens',version:'1.0.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']},protocolVersion:'2026-01-26'}).then(r=>{
+ theme(r.hostContext||{});connected=true;$('refresh').disabled=false;emit({method:'ui/notifications/initialized',params:{}});size();
+ setTimeout(()=>{if(!data)refresh()},2500);
+}).catch(()=>{$('stamp').textContent='请在 ChatGPT 桌面端打开 QuotaLens。'});
+</script></body></html>
