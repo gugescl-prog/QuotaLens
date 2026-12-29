@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "quota-lens": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "-I",
+        "-B",
+        "-u",
+        "${PLUGIN_ROOT}/skills/quota-lens/scripts/usage.py"
+      ],
+      "env": {},
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  }
+}
