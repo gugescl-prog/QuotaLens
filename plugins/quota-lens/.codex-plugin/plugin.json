@@ -1,0 +1,29 @@
+{
+  "interface": {
+    "capabilities": [
+      "Interactive"
+    ],
+    "category": "Data & Analytics",
+    "composerIcon": "./assets/icon.png",
+    "defaultPrompt": [
+      "查看我的剩余额度和重置时间",
+      "对比我近 7 天的 Token 消耗",
+      "帮我打开 QuotaLens 悬浮窗"
+    ],
+    "developerName": "QuotaLens contributors",
+    "displayName": "QuotaLens 额度一览",
+    "logo": "./assets/icon.png",
+    "longDescription": "在聊天中查看本机 Codex 的 5 小时和每周剩余额度、重置倒计时和近 7 天 Token 用量。装有 QuotaLens 标题栏组件的 Windows 电脑可在 ChatGPT 顶部查看额度，点击展开详情并刷新。支持唤起独立悬浮窗。需要 Python 3 和本机会话记录，数据可能滞后。",
+    "shortDescription": "查看剩余额度、重置时间和本机 Token 用量"
+  },
+  "requires_local_executor": true,
+  "name": "quota-lens",
+  "version": "1.2.0",
+  "description": "在 Windows 的 ChatGPT 桌面端，查看本机 Codex 记录的额度、重置倒计时和 Token 趋势。",
+  "author": {
+    "name": "QuotaLens contributors"
+  },
+  "keywords": [],
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}
